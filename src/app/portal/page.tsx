@@ -9,7 +9,15 @@ import PortalClient from "./PortalClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function PortalPage() {
+function firstParam(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+export default async function PortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ batch?: string | string[] }>;
+}) {
   const studentId = await getStudentSession();
   if (studentId === null) {
     redirect("/login");
@@ -19,7 +27,9 @@ export default async function PortalPage() {
   if (lock) return <AccountLocked lock={lock} signedIn />;
 
   const [data, resources, library] = await Promise.all([
-    getPortalData(),
+    // ?batch=<id> comes from the batch switcher; anything invalid falls back
+    // to the student's newest batch inside getPortalData.
+    getPortalData(Number(firstParam((await searchParams).batch)) || null),
     // The Tools tab must never be able to take the whole portal down.
     getStudentResources().catch((e) => {
       console.error("[portal] tools load failed:", e);

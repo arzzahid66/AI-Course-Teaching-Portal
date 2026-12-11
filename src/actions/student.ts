@@ -12,8 +12,9 @@ import {
 } from "@/lib/constants";
 import {
   computeBatchProgress,
-  getCurrentEnrollment,
+  getActiveEnrollments,
   getSetting,
+  getViewedEnrollment,
   iso,
   isoOrNull,
   loadInvoices,
@@ -92,10 +93,22 @@ export type PaymentView = {
   paid_at: string;
 };
 
+/** One of the student's active batches, for the batch switcher. */
+export type PortalBatchOption = {
+  batchId: number;
+  batchName: string;
+  startDate: string; // YYYY-MM-DD
+};
+
 export type PortalData = {
   name: string;
   email: string | null;
+  /** Every active batch of the student, newest first (switcher shows when > 1). */
+  batches: PortalBatchOption[];
   enrollment: {
+    batchId: number;
+    /** True when this is the student's newest batch (the default view). */
+    isCurrent: boolean;
     batchName: string;
     level: 1 | 2;
     levelTitle: string;
@@ -124,7 +137,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // ---------------------------------------------------------------------------
 // Portal data for the logged-in student
 // ---------------------------------------------------------------------------
-export async function getPortalData(): Promise<PortalData> {
+export async function getPortalData(batchId: number | null = null): Promise<PortalData> {
   const studentId = await requireStudentId();
 
   const students = (await sql`
@@ -133,8 +146,14 @@ export async function getPortalData(): Promise<PortalData> {
   const name = students[0]?.name ?? "Student";
   const email = students[0]?.email ?? null;
 
-  const current = await getCurrentEnrollment(studentId);
+  // The batch being viewed: the one picked in the switcher, else the newest.
+  const { viewed: current, all: activeEnrollments } = await getViewedEnrollment(studentId, batchId);
   const batch = current?.batch ?? null;
+  const batches: PortalBatchOption[] = activeEnrollments.map((e) => ({
+    batchId: e.batch.id,
+    batchName: e.batch.name,
+    startDate: e.batch.start_date,
+  }));
 
   const [questionsRaw, accounts, whatsapp, quizzes] = await Promise.all([
     sql`
@@ -144,7 +163,7 @@ export async function getPortalData(): Promise<PortalData> {
     ` as unknown as Promise<(Omit<MyQuestion, "created_at" | "answered_at"> & { created_at: Date; answered_at: Date | null })[]>,
     loadPaymentAccounts(true),
     getSetting("tutor_whatsapp"),
-    getStudentQuizzes().catch((e) => {
+    getStudentQuizzes(batch?.level ?? null).catch((e) => {
       console.error("[portal] quizzes load failed:", e);
       return [] as StudentQuiz[];
     }),
@@ -162,6 +181,7 @@ export async function getPortalData(): Promise<PortalData> {
     return {
       name,
       email,
+      batches,
       enrollment: null,
       weekends: [],
       fees: emptyFees,
@@ -262,7 +282,10 @@ export async function getPortalData(): Promise<PortalData> {
   return {
     name,
     email,
+    batches,
     enrollment: {
+      batchId: batch.id,
+      isCurrent: batch.id === activeEnrollments[0]?.batch.id,
       batchName: batch.name,
       level: batch.level,
       levelTitle: level?.title ?? `Batch ${batch.level}`,
@@ -300,23 +323,34 @@ export async function getPortalData(): Promise<PortalData> {
 // ---------------------------------------------------------------------------
 // Videos + homework
 // ---------------------------------------------------------------------------
-/** Resolve a weekend of the student's current level that is already open. */
+/**
+ * Resolve a weekend that is already open in one of the student's active
+ * batches (newest batch first), so homework and videos of an earlier batch
+ * still work when the student switches to it.
+ */
 async function getOpenWeekendForStudent(
   studentId: number,
   weekendId: number
 ): Promise<{ enrollmentId: number } | { error: string }> {
-  const current = await getCurrentEnrollment(studentId);
-  if (!current) return { error: "You are not enrolled in an active batch." };
-  const rows = (await sql`
-    SELECT MIN(s.scheduled_at) AS class_at
-    FROM weekends w
-    JOIN sessions s ON s.weekend_id = w.id AND s.batch_id = ${current.batch.id}
-    WHERE w.id = ${weekendId} AND w.level = ${current.batch.level}
-  `) as { class_at: Date | null }[];
-  const classAt = rows[0]?.class_at;
-  if (!classAt) return { error: "That weekend is not part of your batch." };
-  if (Date.now() < classAt.getTime() - 7 * DAY_MS) return { error: "That weekend has not opened yet." };
-  return { enrollmentId: current.enrollmentId };
+  const enrollments = await getActiveEnrollments(studentId);
+  if (enrollments.length === 0) return { error: "You are not enrolled in an active batch." };
+  let notOpenYet = false;
+  for (const e of enrollments) {
+    const rows = (await sql`
+      SELECT MIN(s.scheduled_at) AS class_at
+      FROM weekends w
+      JOIN sessions s ON s.weekend_id = w.id AND s.batch_id = ${e.batch.id}
+      WHERE w.id = ${weekendId} AND w.level = ${e.batch.level}
+    `) as { class_at: Date | null }[];
+    const classAt = rows[0]?.class_at;
+    if (!classAt) continue;
+    if (Date.now() < classAt.getTime() - 7 * DAY_MS) {
+      notOpenYet = true;
+      continue;
+    }
+    return { enrollmentId: e.enrollmentId };
+  }
+  return { error: notOpenYet ? "That weekend has not opened yet." : "That weekend is not part of your batch." };
 }
 
 export async function setVideoWatched(videoId: number, watched: boolean): Promise<{ error?: string }> {

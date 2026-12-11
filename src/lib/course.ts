@@ -48,20 +48,41 @@ export async function loadBatches(): Promise<BatchRow[]> {
   return rows.map((r) => ({ ...r, level: Number(r.level) as 1 | 2, enrolled: Number(r.enrolled) }));
 }
 
-/** The student's current enrollment: latest active one (by batch start date). */
-export async function getCurrentEnrollment(
-  studentId: number
-): Promise<{ enrollmentId: number; batch: BatchRow } | null> {
+export type StudentEnrollmentRef = { enrollmentId: number; batch: BatchRow };
+
+/** All of the student's active enrollments, newest batch first. */
+export async function getActiveEnrollments(studentId: number): Promise<StudentEnrollmentRef[]> {
   const rows = (await sql`
     SELECT e.id AS enrollment_id, b.id
     FROM enrollments e JOIN batches b ON b.id = e.batch_id
     WHERE e.student_id = ${studentId} AND e.status = 'active'
     ORDER BY b.start_date DESC, e.id DESC
-    LIMIT 1
   `) as { enrollment_id: number; id: number }[];
-  if (!rows[0]) return null;
-  const batch = (await loadBatches()).find((b) => b.id === rows[0].id);
-  return batch ? { enrollmentId: rows[0].enrollment_id, batch } : null;
+  if (rows.length === 0) return [];
+  const batches = await loadBatches();
+  return rows.flatMap((r) => {
+    const batch = batches.find((b) => b.id === r.id);
+    return batch ? [{ enrollmentId: r.enrollment_id, batch }] : [];
+  });
+}
+
+/** The student's current enrollment: latest active one (by batch start date). */
+export async function getCurrentEnrollment(studentId: number): Promise<StudentEnrollmentRef | null> {
+  return (await getActiveEnrollments(studentId))[0] ?? null;
+}
+
+/**
+ * The enrollment the student is viewing in the portal: the batch they picked
+ * with the batch switcher if they are actively enrolled in it, otherwise the
+ * current (newest) one.
+ */
+export async function getViewedEnrollment(
+  studentId: number,
+  batchId: number | null
+): Promise<{ viewed: StudentEnrollmentRef | null; all: StudentEnrollmentRef[] }> {
+  const all = await getActiveEnrollments(studentId);
+  const viewed = (batchId != null ? all.find((e) => e.batch.id === batchId) : undefined) ?? all[0] ?? null;
+  return { viewed, all };
 }
 
 // ---------------------------------------------------------------------------

@@ -10,11 +10,11 @@ import {
 } from "@/lib/constants";
 import { notifyAdmin, notifyStudent } from "@/lib/pushNotifications";
 import { queueBroadcastEmail, queueStudentEmail } from "@/lib/email";
-import { getCurrentEnrollment } from "@/lib/course";
+import { getActiveEnrollments } from "@/lib/course";
 
-/** Level of the student's current batch (null when not enrolled). */
-async function studentLevel(studentId: number): Promise<number | null> {
-  return (await getCurrentEnrollment(studentId))?.batch.level ?? null;
+/** Levels of every active batch the student is in (newest batch first). */
+async function studentLevels(studentId: number): Promise<number[]> {
+  return (await getActiveEnrollments(studentId)).map((e) => e.batch.level);
 }
 
 // ===========================================================================
@@ -149,9 +149,16 @@ export type StudentQuiz = {
  * request a re-attempt) plus their submitted-attempt history. Answer keys are
  * never touched here. Imported by getPortalData.
  */
-export async function getStudentQuizzes(): Promise<StudentQuiz[]> {
+/**
+ * Published quizzes for one of the student's levels: `level` when the student
+ * is in an active batch of that level (the batch they are viewing), otherwise
+ * the level of their newest batch.
+ */
+export async function getStudentQuizzes(level: number | null = null): Promise<StudentQuiz[]> {
   const studentId = await requireStudentId();
   await finalizeExpiredAttempts(studentId);
+  const levels = await studentLevels(studentId);
+  const viewLevel = level != null && levels.includes(level) ? level : levels[0] ?? null;
 
   const quizzes = (await sql`
     SELECT
@@ -160,7 +167,7 @@ export async function getStudentQuizzes(): Promise<StudentQuiz[]> {
       (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count
     FROM quizzes q
     WHERE q.is_published = true
-      AND (q.level IS NULL OR q.level = ${await studentLevel(studentId)}::int)
+      AND (q.level IS NULL OR q.level = ${viewLevel}::int)
     ORDER BY q.sort_order ASC, q.id ASC
   `) as {
     id: number;
@@ -293,7 +300,7 @@ export async function startQuizAttempt(quizId: number): Promise<StartQuizResult>
   if (
     !quiz ||
     !quiz.is_published ||
-    (quiz.level != null && quiz.level !== (await studentLevel(studentId)))
+    (quiz.level != null && !(await studentLevels(studentId)).includes(quiz.level))
   ) {
     return { ok: false, error: "This quiz is not available." };
   }

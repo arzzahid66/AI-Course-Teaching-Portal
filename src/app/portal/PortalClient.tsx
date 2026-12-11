@@ -130,6 +130,8 @@ export default function PortalClient({
 
       {showBio && <TutorBioModal onClose={() => setShowBio(false)} />}
 
+      <BatchSwitcher data={data} />
+
       {/* Above the tab content, so it is on every tab - this is the student's
           only warning before the account locks. */}
       <FeeDueBanner data={data} onPay={() => setTab("fees")} />
@@ -169,6 +171,100 @@ export default function PortalClient({
         ))}
       </nav>
     </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Batch switcher — a student in more than one batch (e.g. Batch 1 → Batch 2)
+// sees the newest by default and can switch back to an earlier one to rewatch
+// its videos, homework and quizzes. Also says when an upcoming batch starts.
+// ---------------------------------------------------------------------------
+function karachiToday(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" }); // YYYY-MM-DD
+}
+
+function fmtStartDate(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00+05:00`);
+  return Number.isNaN(d.getTime())
+    ? ymd
+    : d.toLocaleDateString("en-GB", {
+        timeZone: "Asia/Karachi",
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+/** "Batch 2 : AI Engineering & Production" → "Batch 2" so both tabs fit on a phone. */
+function shortBatchName(name: string): string {
+  const head = name.split(":")[0].trim();
+  return head || name;
+}
+
+function BatchSwitcher({ data }: { data: PortalData }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const viewed = data.enrollment;
+  if (!viewed) return null;
+
+  const others = data.batches.filter((b) => b.batchId !== viewed.batchId);
+  const upcoming = viewed.startDate > karachiToday();
+  const newest = data.batches[0];
+
+  const go = (batchId: number) =>
+    startTransition(() => {
+      router.push(batchId === newest?.batchId ? "/portal" : `/portal?batch=${batchId}`);
+    });
+
+  return (
+    <div className="mb-4 space-y-2">
+      {data.batches.length > 1 && (
+        <div
+          className={`flex gap-1 rounded-xl bg-slate-100 p-1 ${pending ? "opacity-60" : ""}`}
+          role="tablist"
+          aria-label="Your batches"
+        >
+          {data.batches.map((b) => {
+            const active = b.batchId === viewed.batchId;
+            return (
+              <button
+                key={b.batchId}
+                title={b.batchName}
+                role="tab"
+                aria-selected={active}
+                disabled={active || pending}
+                onClick={() => go(b.batchId)}
+                className={`flex-1 min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  active ? "bg-white text-brand-700 shadow-sm" : "text-slate-500"
+                }`}
+              >
+                {shortBatchName(b.batchName)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {upcoming && (
+        <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          <p className="font-semibold">📅 {viewed.batchName} starts on {fmtStartDate(viewed.startDate)}</p>
+          <p className="mt-1 text-brand-700">
+            Videos, homework and quizzes for this batch open as each weekend begins.
+            {others.length > 0 && " Until then you can switch to your previous batch above to rewatch its content."}
+          </p>
+        </div>
+      )}
+
+      {!viewed.isCurrent && newest && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          You are viewing your previous batch, <span className="font-semibold">{viewed.batchName}</span>.{" "}
+          <button onClick={() => go(newest.batchId)} className="font-semibold underline">
+            Back to {newest.batchName}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
