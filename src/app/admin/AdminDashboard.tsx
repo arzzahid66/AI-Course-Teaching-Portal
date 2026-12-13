@@ -70,6 +70,8 @@ import HomeworkTab from "./tabs/HomeworkTab";
 import ProgressTab from "./tabs/ProgressTab";
 import ResourcesTab from "./tabs/ResourcesTab";
 import FinanceTab from "./tabs/FinanceTab";
+import MeetingsTab from "./tabs/MeetingsTab";
+import type { MeetingsBoard } from "@/lib/meetings";
 import { subscriptions, RENEWAL_WARN_DAYS, type FinanceBoard } from "@/lib/finance";
 
 type Tab =
@@ -84,6 +86,7 @@ type Tab =
   | "progress"
   | "quiz"
   | "tools"
+  | "meetings"
   | "questions"
   | "logs";
 
@@ -114,6 +117,7 @@ export default function AdminDashboard({
   privacy: initialPrivacy,
   library,
   finance,
+  meetings,
 }: {
   batches: BatchRow[];
   batchData: BatchData | null;
@@ -131,6 +135,7 @@ export default function AdminDashboard({
   privacy: boolean;
   library: LibraryData;
   finance: FinanceBoard;
+  meetings: MeetingsBoard;
 }) {
   const [tab, setTab] = useState<Tab>(batchData ? "dashboard" : "intakes");
   // Privacy Mode is flipped optimistically so the screen masks on the very next
@@ -190,6 +195,14 @@ export default function AdminDashboard({
   // Subscriptions renewing within the reminder window light up the Finance tab.
   const financeDue = subscriptions(finance).filter((s) => s.daysLeft <= RENEWAL_WARN_DAYS).length;
 
+  // Booked 1:1s starting today (Pakistan time) light up the 1:1 tab.
+  const meetingsToday = meetings.meetings.filter(
+    (m) =>
+      m.status === "booked" &&
+      new Date(m.start_at).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" }) ===
+        new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" })
+  ).length;
+
   const tabs: [Tab, string, number][] = [
     ["dashboard", "Dashboard", 0],
     ["intakes", "Intakes", 0],
@@ -202,6 +215,7 @@ export default function AdminDashboard({
     ["progress", "Progress", 0],
     ["quiz", "Quiz", pendingQuizReqs],
     ["tools", "Tools", toolsWaiting],
+    ["meetings", "1:1", meetingsToday],
     ["questions", "Questions", openQuestions],
     ["logs", "Logs", 0],
   ];
@@ -320,6 +334,7 @@ export default function AdminDashboard({
               pollMs={toolsPollMs}
             />
           )}
+          {tab === "meetings" && <MeetingsTab board={meetings} />}
           {tab === "questions" && <QuestionsTab questions={questions} />}
           {tab === "logs" && <LogsTab logs={loginLogs} />}
         </>

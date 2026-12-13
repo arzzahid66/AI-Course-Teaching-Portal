@@ -12,6 +12,8 @@ import { getLibraryAdmin } from "@/actions/library";
 import { getFinanceBoard } from "@/actions/finance";
 import { getWeeklyBoard } from "@/actions/progress";
 import { EMPTY_FINANCE_BOARD } from "@/lib/finance";
+import { getMeetingsBoard } from "@/actions/meetings";
+import { EMPTY_MEETINGS_BOARD } from "@/lib/meetings";
 import {
   getQuizzesAdmin,
   getQuizReattemptRequests,
@@ -81,6 +83,7 @@ export default async function AdminPage({
     privacy,
     library,
     finance,
+    meetings,
   ] = await Promise.all([
     selected ? settle(loadBatchData(selected.id, batches), null) : Promise.resolve(null),
     settle(getStudents(), []),
@@ -97,6 +100,8 @@ export default async function AdminPage({
     settle(getLibraryAdmin(), { playlists: [], videos: [] }),
     // Fails (and falls back to empty) until migrations/007_finance.sql is applied.
     settle(getFinanceBoard(), EMPTY_FINANCE_BOARD),
+    // Empty until migrations/009_one_to_one.sql is applied.
+    settle(getMeetingsBoard(), EMPTY_MEETINGS_BOARD),
   ]);
 
   return (
@@ -117,6 +122,7 @@ export default async function AdminPage({
       privacy={privacy}
       library={library}
       finance={finance}
+      meetings={meetings}
     />
   );
 }

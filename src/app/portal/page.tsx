@@ -4,6 +4,7 @@ import { getAccountLock } from "@/lib/course";
 import { getPortalData } from "@/actions/student";
 import { getStudentResources } from "@/actions/resources";
 import { getStudentLibrary } from "@/actions/library";
+import { getStudentMeetings } from "@/actions/meetings";
 import AccountLocked from "../login/AccountLocked";
 import PortalClient from "./PortalClient";
 
@@ -26,7 +27,7 @@ export default async function PortalPage({
   const lock = await getAccountLock(studentId);
   if (lock) return <AccountLocked lock={lock} signedIn />;
 
-  const [data, resources, library] = await Promise.all([
+  const [data, resources, library, meetings] = await Promise.all([
     // ?batch=<id> comes from the batch switcher; anything invalid falls back
     // to the student's newest batch inside getPortalData.
     getPortalData(Number(firstParam((await searchParams).batch)) || null),
@@ -40,6 +41,11 @@ export default async function PortalPage({
       console.error("[portal] library load failed:", e);
       return { playlists: [], videos: [] };
     }),
+    // Fails (and shows an empty 1:1 tab) until migrations/009_one_to_one.sql is applied.
+    getStudentMeetings().catch((e) => {
+      console.error("[portal] 1:1 load failed:", e);
+      return { name: "", idea: null, tutors: [], upcoming: [], past: [] };
+    }),
   ]);
-  return <PortalClient data={data} resources={resources} library={library} />;
+  return <PortalClient data={data} resources={resources} library={library} meetings={meetings} />;
 }

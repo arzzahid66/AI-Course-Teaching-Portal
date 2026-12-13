@@ -40,8 +40,8 @@ always re-checked on the server.
 |---|---|---|
 | `/` | Everyone | Landing page with login links |
 | `/login` | Students | Email + password login |
-| `/portal` | Students | Class, Course, Videos, Homework, Progress, Fees, Quiz, **Tools**, Leave, Ask |
-| `/admin?batch=<id>` | Tutor | Dashboard, Intakes, Students, Classes, Fees, **Finance**, Curriculum, Homework, Progress, Quiz, **Tools**, Questions, Leave, Logs — scoped to the intake picked in the header |
+| `/portal` | Students | Class, Course, Videos, Homework, Progress, Fees, Quiz, **Tools**, **1:1**, Leave, Ask |
+| `/admin?batch=<id>` | Tutor | Dashboard, Intakes, Students, Classes, Fees, **Finance**, Curriculum, Homework, Progress, Quiz, **Tools**, **1:1**, Questions, Leave, Logs — scoped to the intake picked in the header |
 
 **Payment details** (EasyPaisa / JazzCash / bank accounts and the WhatsApp number for
 screenshots) are stored in the database and edited in **Admin → Fees → Payment accounts**.
@@ -88,6 +88,7 @@ changes go in [`migrations/`](migrations/) and are applied with a runner that on
 node --env-file=.env scripts/apply-migration.mjs migrations/001_shared_resources.sql
 node --env-file=.env scripts/apply-migration.mjs migrations/002_resource_help_video.sql
 node --env-file=.env scripts/apply-migration.mjs migrations/003_resource_capacity.sql
+node --env-file=.env scripts/apply-migration.mjs migrations/009_one_to_one.sql
 ```
 
 Each migration is idempotent and runs in one transaction, so re-running it is harmless and a
@@ -130,6 +131,19 @@ node --env-file=.env scripts/reset-db.mjs --confirm
 7. **Tools** → approve who gets the shared Claude Code plan / OpenAI key, and relay Claude
    sign-in codes while a student's slot is running.
 8. **Progress** → see everyone ranked by score; export CSV.
+
+### 1:1 meetings
+
+Students write their **project idea** in the portal's **1:1** tab, then book a slot with a
+tutor: the problem, why they need help, where they already searched, the tutor, and one free
+slot. A booked slot is locked by Postgres (`meeting_tutor_no_overlap`), so two students can
+never get the same time. The student and the tutor both get a confirmation email.
+
+In **Admin → 1:1 → Tutors & availability** each tutor sets their email (booking emails go
+there), title, strengths, weekly free hours (Pakistan time), days off, **one permanent Google
+Meet link** used for every slot, an optional **Calendly** link, slot length, gap, and **how
+many meetings one student may book per week** (default 1). Because the Meet link is shared,
+keep **Quick access OFF** in Meet and admit only the student shown in **Admin → 1:1 → Today**.
 
 ### Recording the screen
 

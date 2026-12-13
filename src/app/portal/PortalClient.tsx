@@ -30,6 +30,8 @@ import {
   WeekChecklist,
 } from "./sections";
 import ToolsTab from "./ToolsTab";
+import MeetingsTab from "./MeetingsTab";
+import type { StudentMeetingsData } from "@/lib/meetings";
 import type { StudentResourceData } from "@/lib/resources";
 
 type Tab =
@@ -41,6 +43,7 @@ type Tab =
   | "fees"
   | "quiz"
   | "tools"
+  | "meet"
   | "ask";
 
 function fmt(d: string | null): string {
@@ -67,10 +70,12 @@ export default function PortalClient({
   data,
   resources,
   library,
+  meetings,
 }: {
   data: PortalData;
   resources: StudentResourceData;
   library: LibraryData;
+  meetings: StudentMeetingsData;
 }) {
   const [tab, setTab] = useState<Tab>("course");
   const [showBio, setShowBio] = useState(false);
@@ -96,6 +101,7 @@ export default function PortalClient({
     ["fees", "Fees", "💳", feeAlert],
     ["quiz", "Quiz", "🧠", false],
     ["tools", "Tools", "🔑", toolLive],
+    ["meet", "1:1", "🤝", meetings.upcoming.length > 0],
     ["ask", "Ask", "💬", false],
   ];
 
@@ -149,6 +155,7 @@ export default function PortalClient({
       {tab === "fees" && <FeesTab data={data} />}
       {tab === "quiz" && <QuizTab data={data} />}
       {tab === "tools" && <ToolsTab data={resources} />}
+      {tab === "meet" && <MeetingsTab data={meetings} />}
       {tab === "ask" && <AskTab data={data} />}
 
       {/* Bottom tab bar (mobile-first). Tabs scroll horizontally. */}

@@ -244,6 +244,23 @@ export function queueStudentEmail(studentId: number, msg: EmailMessage): void {
   });
 }
 
+/**
+ * Email any address (e.g. a tutor, who is not in the students table) after the
+ * response is sent. Silent when email is off or the address is blank.
+ */
+export function queueEmailTo(name: string, email: string | null | undefined, msg: EmailMessage): void {
+  const to = (email ?? "").trim();
+  if (!to || !emailEnabled()) return;
+  after(async () => {
+    try {
+      const res = await deliver({ id: 0, name, email: to }, msg);
+      if (res.error) console.error("[email] direct email failed:", res.error);
+    } catch (e) {
+      console.error("[email] queued direct email failed:", e);
+    }
+  });
+}
+
 /** Email every student in the audience (one message each) after the response is sent. */
 export function queueBroadcastEmail(audience: Audience, msg: EmailMessage): void {
   if (!emailEnabled()) return;
