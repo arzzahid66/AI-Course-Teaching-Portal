@@ -60,7 +60,7 @@ export default function MeetingsTab({ data }: { data: StudentMeetingsData }) {
   return (
     <>
       <Card className="bg-brand-50/40 ring-brand-100">
-        <h2 className="font-bold">1:1 with a tutor</h2>
+        <h2 className="font-bold">Book a meeting with a tutor</h2>
         <p className="text-sm text-slate-600 mt-1">
           Stuck on your project? Write your idea, tell your tutor what is confusing you and where you
           already looked, then pick a free slot. You both get a confirmation email with the Google
@@ -87,7 +87,7 @@ export default function MeetingsTab({ data }: { data: StudentMeetingsData }) {
       ) : (
         <Card>
           <p className="text-sm text-slate-500">
-            🔒 Write your project idea above first - then you can book a 1:1.
+            🔒 Write your project idea above first - then you can book a meeting.
           </p>
         </Card>
       )}
@@ -135,7 +135,7 @@ function UpcomingMeeting({ m }: { m: StudentMeetingView }) {
   return (
     <Card className={live ? "ring-emerald-300 bg-emerald-50/50" : "ring-brand-200"}>
       <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
-        {live ? "Happening now" : "Your upcoming 1:1"}
+        {live ? "Happening now" : "Your upcoming meeting"}
       </p>
       <h3 className="font-bold mt-1">
         {fmtWhen(m.start_at)} – {timeLabel(m.end_at)}
@@ -163,7 +163,7 @@ function UpcomingMeeting({ m }: { m: StudentMeetingView }) {
           <button
             disabled={pending}
             onClick={() => {
-              if (window.confirm("Cancel this 1:1? The slot will be freed for other students.")) {
+              if (window.confirm("Cancel this meeting? The slot will be freed for other students.")) {
                 run(() => cancelMyMeeting(m.id));
               }
             }}
@@ -258,14 +258,14 @@ function BookingForm({ data, onBooked }: { data: StudentMeetingsData; onBooked: 
   if (data.tutors.length === 0) {
     return (
       <Card>
-        <p className="text-sm text-slate-500">No tutors are taking 1:1s yet. Check back soon.</p>
+        <p className="text-sm text-slate-500">No tutors are taking meetings yet. Check back soon.</p>
       </Card>
     );
   }
 
   return (
     <Card>
-      <h2 className="font-bold mb-3">Book a 1:1</h2>
+      <h2 className="font-bold mb-3">Book a meeting</h2>
       <form
         key={formKey}
         onSubmit={(e) => {

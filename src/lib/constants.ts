@@ -335,11 +335,11 @@ export const LOGIN_CODE_MAX_PER_SLOT = 5;
 export const LOGIN_CODE_POLL_MS = 5000;
 
 // ---------------------------------------------------------------------------
-// 1:1 meetings — each tutor's own rules (slot length, weekly limit…) live in
-// the `tutors` table and are edited in Admin -> 1:1. These are UI lists only.
+// Book Meeting (one-to-one) — each tutor's own rules (slot length, weekly limit…) live in
+// the `tutors` table and are edited in Admin -> Meetings. These are UI lists only.
 // ---------------------------------------------------------------------------
 
-/** Where a student says they already looked before asking for a 1:1. */
+/** Where a student says they already looked before asking for a meeting. */
 export const SEARCH_SOURCES = [
   "Google",
   "YouTube",
@@ -352,5 +352,5 @@ export const SEARCH_SOURCES = [
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** The Join button lights up this many minutes before a 1:1 starts. */
+/** The Join button lights up this many minutes before a meeting starts. */
 export const MEETING_JOIN_EARLY_MIN = 10;

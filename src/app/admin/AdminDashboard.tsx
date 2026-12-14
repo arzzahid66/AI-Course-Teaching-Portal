@@ -195,7 +195,7 @@ export default function AdminDashboard({
   // Subscriptions renewing within the reminder window light up the Finance tab.
   const financeDue = subscriptions(finance).filter((s) => s.daysLeft <= RENEWAL_WARN_DAYS).length;
 
-  // Booked 1:1s starting today (Pakistan time) light up the 1:1 tab.
+  // Booked 1:1s starting today (Pakistan time) light up the Meetings tab.
   const meetingsToday = meetings.meetings.filter(
     (m) =>
       m.status === "booked" &&
@@ -215,7 +215,7 @@ export default function AdminDashboard({
     ["progress", "Progress", 0],
     ["quiz", "Quiz", pendingQuizReqs],
     ["tools", "Tools", toolsWaiting],
-    ["meetings", "1:1", meetingsToday],
+    ["meetings", "Meetings", meetingsToday],
     ["questions", "Questions", openQuestions],
     ["logs", "Logs", 0],
   ];

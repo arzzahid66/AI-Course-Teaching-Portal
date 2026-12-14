@@ -701,20 +701,20 @@ DO $$ BEGIN
   ALTER TABLE meetings ADD CONSTRAINT meeting_tutor_no_overlap
     EXCLUDE USING gist (tutor_id WITH =, tstzrange(start_at, end_at) WITH &&)
     WHERE (status = 'booked');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
 
 -- And a student cannot sit in two meetings at once (with two different tutors).
 DO $$ BEGIN
   ALTER TABLE meetings ADD CONSTRAINT meeting_student_no_overlap
     EXCLUDE USING gist (student_id WITH =, tstzrange(start_at, end_at) WITH &&)
     WHERE (status = 'booked');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
 
 CREATE INDEX IF NOT EXISTS idx_meetings_tutor   ON meetings(tutor_id, start_at);
 CREATE INDEX IF NOT EXISTS idx_meetings_student ON meetings(student_id, start_at DESC);
 CREATE INDEX IF NOT EXISTS idx_meetings_status  ON meetings(status, start_at);
 
--- The three tutors. Email, Meet link and hours are filled in Admin -> 1:1.
+-- The three tutors. Email, Meet link and hours are filled in Admin -> Meetings.
 INSERT INTO tutors (name, title, bio, sort_order)
 VALUES
   ('Abdul Rehman Zahid', 'AI Engineer at Xeven Solutions',

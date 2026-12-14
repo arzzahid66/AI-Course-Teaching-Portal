@@ -218,7 +218,7 @@ export async function bookMeeting(formData: FormData): Promise<Result> {
   const sections = meetingSections({ idea_title: idea.title, problem, reason, searched_where: searched });
   const calendar = (who: string) =>
     googleCalendarUrl({
-      title: `1:1 ${who} — ${idea.title}`,
+      title: `Meeting ${who} — ${idea.title}`,
       start: slot.start_at,
       end: slot.end_at,
       details: `${problem}\n\nJoin: ${meet ?? "link will be shared by your tutor"}`,
@@ -226,15 +226,15 @@ export async function bookMeeting(formData: FormData): Promise<Result> {
     });
 
   const studentMsg: EmailMessage = {
-    subject: `1:1 booked: ${idea.title} — ${fmtClassTime(slot.start_at)}`,
-    heading: `Your 1:1 with ${tutor.name} is booked`,
+    subject: `Meeting booked: ${idea.title} — ${fmtClassTime(slot.start_at)}`,
+    heading: `Your meeting with ${tutor.name} is booked`,
     lines: [
       `When: ${when}`,
       meet
         ? "Join with the Google Meet link below at your time. Wait in the lobby - your tutor will let you in."
         : "Your tutor will share the meeting link with you before the meeting.",
       `Add it to your calendar: ${calendar(`with ${tutor.name}`)}`,
-      `Can't make it? Cancel from the 1:1 tab in the portal at least ${tutor.cancel_notice_hours} hours before, so someone else can use the slot.`,
+      `Can't make it? Cancel from the Book Meeting tab in the portal at least ${tutor.cancel_notice_hours} hours before, so someone else can use the slot.`,
     ],
     sections: [...sections, { title: "Tutor", lines: [tutor.name, tutor.title ?? ""], tone: "success" }],
     link: meet ? { label: "Join Google Meet", url: meet } : undefined,
@@ -243,21 +243,21 @@ export async function bookMeeting(formData: FormData): Promise<Result> {
 
   const admin = adminUrl();
   queueEmailTo(tutor.name, tutor.email, {
-    subject: `New 1:1: ${studentName} — ${idea.title} — ${fmtClassTime(slot.start_at)}`,
-    heading: `${studentName} booked a 1:1 with you`,
+    subject: `New meeting: ${studentName} — ${idea.title} — ${fmtClassTime(slot.start_at)}`,
+    heading: `${studentName} booked a meeting with you`,
     lines: [
       `When: ${when}`,
       `Student: ${studentName}${student[0]?.email ? ` (${student[0].email})` : ""}`,
       "Admit only this student from the Meet lobby at this time.",
       `Add it to your calendar: ${calendar(`with ${studentName}`)}`,
-      admin ? `Manage it in Admin -> 1:1: ${admin}` : null,
+      admin ? `Manage it in Admin -> Meetings: ${admin}` : null,
     ],
     sections,
     link: meet ? { label: "Open your Google Meet", url: meet } : undefined,
   });
 
   notifyAdmin({
-    title: "New 1:1 booked",
+    title: "New meeting booked",
     body: `${studentName} with ${tutor.name}, ${fmtClassTime(slot.start_at)}`,
     url: "/admin",
   }).catch(() => {});
@@ -270,18 +270,18 @@ export async function bookMeeting(formData: FormData): Promise<Result> {
 async function sendCancelEmails(m: MeetingRow, tutor: TutorRow | null, by: "student" | "tutor", note?: string) {
   const when = fmtClassTime(m.start_at);
   const lines = [
-    `The 1:1 on ${when} (${m.idea_title}) was cancelled by ${by === "student" ? m.student_name : m.tutor_name}.`,
+    `The meeting on ${when} (${m.idea_title}) was cancelled by ${by === "student" ? m.student_name : m.tutor_name}.`,
     note ? `Note: ${note}` : null,
   ];
   queueStudentEmail(m.student_id, {
-    subject: `1:1 cancelled — ${when}`,
-    heading: "Your 1:1 was cancelled",
-    lines: [...lines, "You can book another slot from the 1:1 tab in the portal."],
+    subject: `Meeting cancelled — ${when}`,
+    heading: "Your meeting was cancelled",
+    lines: [...lines, "You can book another slot from the Book Meeting tab in the portal."],
   });
   if (tutor) {
     queueEmailTo(tutor.name, tutor.email, {
-      subject: `1:1 cancelled: ${m.student_name} — ${when}`,
-      heading: "A 1:1 was cancelled",
+      subject: `Meeting cancelled: ${m.student_name} — ${when}`,
+      heading: "A meeting was cancelled",
       lines: [...lines, "The slot is free again for other students."],
     });
   }
@@ -303,7 +303,7 @@ export async function cancelMyMeeting(id: number): Promise<Result> {
     WHERE id = ${id} AND student_id = ${studentId} AND status = 'booked'
   `;
   await sendCancelEmails(m, tutor, "student");
-  notifyAdmin({ title: "1:1 cancelled", body: `${m.student_name} cancelled ${fmtClassTime(m.start_at)}`, url: "/admin" }).catch(
+  notifyAdmin({ title: "Meeting cancelled", body: `${m.student_name} cancelled ${fmtClassTime(m.start_at)}`, url: "/admin" }).catch(
     () => {}
   );
   revalidatePath("/portal");
@@ -468,8 +468,8 @@ export async function updateMeeting(
     `;
     await sendCancelEmails(m, await loadTutor(m.tutor_id), "tutor", note ?? undefined);
     notifyStudent(m.student_id, {
-      title: "1:1 cancelled",
-      body: `Your 1:1 on ${fmtClassTime(m.start_at)} was cancelled by ${m.tutor_name}.`,
+      title: "Meeting cancelled",
+      body: `Your meeting on ${fmtClassTime(m.start_at)} was cancelled by ${m.tutor_name}.`,
       url: "/portal",
     }).catch(() => {});
   } else {

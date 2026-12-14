@@ -101,7 +101,7 @@ export default function PortalClient({
     ["fees", "Fees", "💳", feeAlert],
     ["quiz", "Quiz", "🧠", false],
     ["tools", "Tools", "🔑", toolLive],
-    ["meet", "1:1", "🤝", meetings.upcoming.length > 0],
+    ["meet", "Book Meeting", "🤝", meetings.upcoming.length > 0],
     ["ask", "Ask", "💬", false],
   ];
 
@@ -167,7 +167,7 @@ export default function PortalClient({
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`relative shrink-0 w-[60px] py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-medium ${
+            className={`relative shrink-0 min-w-[60px] px-1.5 whitespace-nowrap py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-medium ${
               tab === t ? "text-brand-700" : "text-slate-400"
             }`}
           >

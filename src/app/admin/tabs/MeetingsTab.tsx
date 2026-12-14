@@ -82,7 +82,7 @@ function Bookings({ board }: { board: MeetingsBoard }) {
     <>
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-bold">1:1 bookings</h2>
+          <h2 className="font-bold">Meeting bookings</h2>
           <select
             value={tutorFilter}
             onChange={(e) => setTutorFilter(Number(e.target.value))}
@@ -102,7 +102,7 @@ function Bookings({ board }: { board: MeetingsBoard }) {
         </p>
       </Card>
 
-      <Section title={`Today (${todays.length})`} empty="No 1:1s today." rows={todays} highlight />
+      <Section title={`Today (${todays.length})`} empty="No meetings today." rows={todays} highlight />
       <Section title={`Upcoming (${later.length})`} empty="Nothing booked yet." rows={later} />
       <Section title={`Past & cancelled (${past.length})`} empty="No past meetings." rows={past} collapsed />
     </>
@@ -205,7 +205,7 @@ function MeetingItem({ m }: { m: MeetingRow }) {
               <button
                 disabled={pending}
                 onClick={() => {
-                  if (window.confirm("Cancel this 1:1? The student is emailed and the slot is freed.")) {
+                  if (window.confirm("Cancel this meeting? The student is emailed and the slot is freed.")) {
                     act("cancel", "Cancelled - student emailed.");
                   }
                 }}

@@ -41,9 +41,9 @@ export default async function PortalPage({
       console.error("[portal] library load failed:", e);
       return { playlists: [], videos: [] };
     }),
-    // Fails (and shows an empty 1:1 tab) until migrations/009_one_to_one.sql is applied.
+    // Fails (and shows an empty Book Meeting tab) until migrations/009_one_to_one.sql is applied.
     getStudentMeetings().catch((e) => {
-      console.error("[portal] 1:1 load failed:", e);
+      console.error("[portal] meetings load failed:", e);
       return { name: "", idea: null, tutors: [], upcoming: [], past: [] };
     }),
   ]);
