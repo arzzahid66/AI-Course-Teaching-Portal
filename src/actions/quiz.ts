@@ -655,7 +655,12 @@ export type AdminQuizRow = {
   attempt_count: number;
 };
 
-export async function getQuizzesAdmin(): Promise<AdminQuizRow[]> {
+/**
+ * The admin Quiz tab is scoped to the intake picked in the header: quizzes of
+ * that intake's level (plus "For every batch" ones) and only its students.
+ * `batchId: null` (no intake yet) means everything.
+ */
+export async function getQuizzesAdmin(batchId: number | null = null): Promise<AdminQuizRow[]> {
   await assertAdmin();
   const rows = (await sql`
     SELECT
@@ -664,6 +669,8 @@ export async function getQuizzesAdmin(): Promise<AdminQuizRow[]> {
       (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count,
       (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.status = 'submitted') AS attempt_count
     FROM quizzes q
+    WHERE (${batchId}::int IS NULL OR level IS NULL
+           OR level = (SELECT b.level FROM batches b WHERE b.id = ${batchId}::int))
     ORDER BY q.sort_order ASC, q.id ASC
   `) as (Omit<AdminQuizRow, "question_count" | "attempt_count"> & {
     question_count: string;
@@ -961,6 +968,8 @@ export type QuizReattemptRow = {
   id: number;
   quiz_id: number;
   quiz_title: string;
+  /** The quiz's batch level; null = for every batch. */
+  quiz_level: number | null;
   student_id: number;
   student_name: string;
   student_email: string | null;
@@ -975,7 +984,7 @@ export async function getQuizReattemptRequests(): Promise<QuizReattemptRow[]> {
   await assertAdmin();
   return (await sql`
     SELECT
-      r.id, r.quiz_id, q.title AS quiz_title,
+      r.id, r.quiz_id, q.title AS quiz_title, q.level AS quiz_level,
       r.student_id, s.name AS student_name, s.email AS student_email,
       r.status, r.grant_attempts, r.feedback, r.created_at, r.reviewed_at
     FROM quiz_reattempt_requests r
@@ -1061,15 +1070,23 @@ export type QuizScoreboard = {
   scores: Record<string, { lastPercent: number; passed: boolean; attemptsUsed: number }>;
 };
 
-export async function getQuizScoreboard(): Promise<QuizScoreboard> {
+export async function getQuizScoreboard(batchId: number | null = null): Promise<QuizScoreboard> {
   await assertAdmin();
 
   const quizzes = (await sql`
-    SELECT id, title FROM quizzes ORDER BY sort_order ASC, id ASC
+    SELECT id, title FROM quizzes
+    WHERE (${batchId}::int IS NULL OR level IS NULL
+           OR level = (SELECT b.level FROM batches b WHERE b.id = ${batchId}::int))
+    ORDER BY sort_order ASC, id ASC
   `) as { id: number; title: string }[];
 
   const students = (await sql`
-    SELECT id, name FROM students WHERE status = 'active' ORDER BY name ASC
+    SELECT id, name FROM students
+    WHERE status = 'active'
+      AND (${batchId}::int IS NULL OR EXISTS (
+        SELECT 1 FROM enrollments e
+        WHERE e.student_id = students.id AND e.batch_id = ${batchId}::int AND e.status <> 'dropped'))
+    ORDER BY name ASC
   `) as { id: number; name: string }[];
 
   // All attempts (any status) — we derive the latest submitted score and the
@@ -1135,15 +1152,22 @@ export type QuizLeaderboard = {
  * the score, so scores earned on granted re-attempts never inflate the ranking;
  * such students are still listed but flagged `usedReattempt`. Ranked by best %.
  */
-export async function getQuizLeaderboard(): Promise<QuizLeaderboard> {
+export async function getQuizLeaderboard(batchId: number | null = null): Promise<QuizLeaderboard> {
   await assertAdmin();
 
   const quizRows = (await sql`
-    SELECT id, title, max_attempts FROM quizzes ORDER BY sort_order ASC, id ASC
+    SELECT id, title, max_attempts FROM quizzes
+    WHERE (${batchId}::int IS NULL OR level IS NULL
+           OR level = (SELECT b.level FROM batches b WHERE b.id = ${batchId}::int))
+    ORDER BY sort_order ASC, id ASC
   `) as { id: number; title: string; max_attempts: number }[];
 
   const students = (await sql`
-    SELECT id, name, gender FROM students WHERE status = 'active'
+    SELECT id, name, gender FROM students
+    WHERE status = 'active'
+      AND (${batchId}::int IS NULL OR EXISTS (
+        SELECT 1 FROM enrollments e
+        WHERE e.student_id = students.id AND e.batch_id = ${batchId}::int AND e.status <> 'dropped'))
   `) as { id: number; name: string; gender: string | null }[];
   const studentById = new Map(students.map((s) => [s.id, s]));
 
@@ -1165,7 +1189,8 @@ export async function getQuizLeaderboard(): Promise<QuizLeaderboard> {
   // Group attempts by quiz+student, preserving the started_at ordering above.
   const grouped = new Map<string, typeof attempts>();
   for (const a of attempts) {
-    if (!studentById.has(a.student_id)) continue; // skip inactive / removed
+    if (!maxByQuiz.has(a.quiz_id)) continue; // another batch's quiz
+    if (!studentById.has(a.student_id)) continue; // inactive, removed or in another batch
     const key = `${a.quiz_id}:${a.student_id}`;
     (grouped.get(key) ?? grouped.set(key, []).get(key)!).push(a);
   }
@@ -1225,7 +1250,10 @@ export type QuizResultRow = {
 };
 
 /** Per-student results for ONE quiz (shown inside the quiz editor). */
-export async function getQuizResults(quizId: number): Promise<QuizResultRow[]> {
+export async function getQuizResults(
+  quizId: number,
+  batchId: number | null = null
+): Promise<QuizResultRow[]> {
   await assertAdmin();
 
   const quizRows = (await sql`SELECT max_attempts FROM quizzes WHERE id = ${quizId} LIMIT 1`) as {
@@ -1234,7 +1262,12 @@ export async function getQuizResults(quizId: number): Promise<QuizResultRow[]> {
   const maxA = Number(quizRows[0]?.max_attempts ?? QUIZ_DEFAULT_MAX_ATTEMPTS);
 
   const students = (await sql`
-    SELECT id, name, email FROM students WHERE status = 'active' ORDER BY name ASC
+    SELECT id, name, email FROM students
+    WHERE status = 'active'
+      AND (${batchId}::int IS NULL OR EXISTS (
+        SELECT 1 FROM enrollments e
+        WHERE e.student_id = students.id AND e.batch_id = ${batchId}::int AND e.status <> 'dropped'))
+    ORDER BY name ASC
   `) as { id: number; name: string; email: string | null }[];
 
   const attempts = (await sql`

@@ -320,6 +320,9 @@ export default function AdminDashboard({
           {tab === "progress" && batchData && <ProgressTab batch={batchData.batch} rows={batchData.progress} weekly={batchData.weekly} />}
           {tab === "quiz" && (
             <QuizTab
+              // Remount on intake change so open editors and pickers never carry over.
+              key={batch?.id ?? "none"}
+              batch={batch}
               quizzes={quizzes}
               requests={quizRequests}
               scoreboard={quizScoreboard}
@@ -771,11 +774,14 @@ function QuestionItem({ q }: { q: QuestionRow }) {
 // Quiz (MCQ modules) — authoring, gradebook + re-attempt requests
 // ---------------------------------------------------------------------------
 function QuizTab({
+  batch,
   quizzes,
-  requests,
+  requests: allRequests,
   scoreboard,
   leaderboard,
 }: {
+  /** The intake picked in the header; everything on this tab is scoped to it. */
+  batch: BatchRow | null;
   quizzes: AdminQuizRow[];
   requests: QuizReattemptRow[];
   scoreboard: QuizScoreboard;
@@ -787,7 +793,13 @@ function QuizTab({
   const [editingId, setEditingId] = useState<number | null>(null);
   const createRef = useRef<HTMLFormElement>(null);
 
+  const requests = allRequests.filter(
+    (r) => !batch || r.quiz_level == null || r.quiz_level === batch.level
+  );
   const pendingReqs = requests.filter((r) => r.status === "pending");
+  // The tab badge counts every batch, so say where the rest are waiting.
+  const pendingElsewhere =
+    allRequests.filter((r) => r.status === "pending").length - pendingReqs.length;
   const decidedReqs = requests.filter((r) => r.status !== "pending");
 
   function onCreate(formData: FormData) {
@@ -827,7 +839,7 @@ function QuizTab({
             placeholder="Short description (optional)"
             className={fieldClass()}
           />
-          <select name="level" defaultValue="" className={fieldClass()}>
+          <select name="level" defaultValue={batch?.level ?? ""} className={fieldClass()}>
             <option value="">For every batch</option>
             <option value="1">Batch 1 students only</option>
             <option value="2">Batch 2 students only</option>
@@ -907,7 +919,8 @@ function QuizTab({
       </Card>
 
       <Card>
-        <h2 className="font-bold mb-3">Quizzes ({quizzes.length})</h2>
+        <h2 className="font-bold">Quizzes ({quizzes.length})</h2>
+        {batch && <p className="text-slate-500 text-xs mb-3">Showing {batch.name} only.</p>}
         <ul className="divide-y">
           {quizzes.map((q) => (
             <li key={q.id} className="flex items-center justify-between gap-2 py-2.5">
@@ -920,6 +933,7 @@ function QuizTab({
                   )}{" "}
                   · {Math.round(q.time_limit_sec / 60)} min · pass {q.pass_percent}% ·{" "}
                   {q.attempt_count} attempts
+                  {q.level == null && <> · for every batch</>}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -976,6 +990,11 @@ function QuizTab({
           Students who used all their attempts and asked to try again. Approving grants
           them 2 fresh attempts.
         </p>
+        {pendingElsewhere > 0 && (
+          <p className="text-amber-700 text-sm mb-3">
+            {pendingElsewhere} more waiting in another batch — switch the intake at the top to review.
+          </p>
+        )}
         <ul className="divide-y">
           {pendingReqs.map((r) => (
             <QuizRequestItem key={r.id} req={r} />
@@ -1001,7 +1020,7 @@ function QuizTab({
       </Card>
 
       {editingId != null && (
-        <QuizEditModal quizId={editingId} onClose={() => setEditingId(null)} />
+        <QuizEditModal quizId={editingId} batchId={batch?.id ?? null} onClose={() => setEditingId(null)} />
       )}
     </>
   );
@@ -1348,7 +1367,15 @@ function QuizRequestItem({ req }: { req: QuizReattemptRow }) {
   );
 }
 
-function QuizEditModal({ quizId, onClose }: { quizId: number; onClose: () => void }) {
+function QuizEditModal({
+  quizId,
+  batchId,
+  onClose,
+}: {
+  quizId: number;
+  batchId: number | null;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [detail, setDetail] = useState<QuizDetail | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -1597,7 +1624,7 @@ function QuizEditModal({ quizId, onClose }: { quizId: number; onClose: () => voi
 
             {/* Results */}
             <div className="mt-5">
-              <QuizResultsPanel quizId={quizId} quizTitle={detail.title} />
+              <QuizResultsPanel quizId={quizId} batchId={batchId} quizTitle={detail.title} />
             </div>
           </>
         )}
@@ -1737,12 +1764,20 @@ function QuestionForm({
 }
 
 /** Per-student results for one quiz, loaded lazily inside the editor modal. */
-function QuizResultsPanel({ quizId, quizTitle }: { quizId: number; quizTitle: string }) {
+function QuizResultsPanel({
+  quizId,
+  batchId,
+  quizTitle,
+}: {
+  quizId: number;
+  batchId: number | null;
+  quizTitle: string;
+}) {
   const [rows, setRows] = useState<QuizResultRow[] | null>(null);
 
   useEffect(() => {
     let alive = true;
-    getQuizResults(quizId)
+    getQuizResults(quizId, batchId)
       .then((r) => {
         if (alive) setRows(r);
       })
@@ -1752,7 +1787,7 @@ function QuizResultsPanel({ quizId, quizTitle }: { quizId: number; quizTitle: st
     return () => {
       alive = false;
     };
-  }, [quizId]);
+  }, [quizId, batchId]);
 
   return (
     <div className="rounded-xl bg-slate-50 p-3">
